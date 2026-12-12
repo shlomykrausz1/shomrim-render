@@ -77,3 +77,26 @@ export function structureJobs() {
   }
   return out;
 }
+
+// Frames where nothing in the customer layer moves: the logo and ad cards sitting still, the intro text already in place,
+// and no name card on screen. Returns the same key for frames that look exactly alike, or null if the frame must be drawn.
+// The time tests mirror the ones in Zmanim.tsx (LogoCard, AdCard, intro AeText) so a held frame is pixel-identical.
+export function holdKey(TL: Timeline, frame: number): string | null {
+  const t = frame / FPS;
+  if (t < T.ZMANIM_END || t < 11.68) return null; // zmanim card leaving, intro words still animating in
+  const parts: string[] = [];
+  if (TL.introOut !== null && t < TL.introOut - 1e-6) parts.push("intro");
+  for (const c of TL.cards) {
+    if (c.kind === "logo") {
+      if (t < c.start + 0.28 || t >= c.out) continue;
+      if (t < c.start + 1.28) return null; // growing in
+      parts.push("logo");
+    } else if (t >= c.start && t < c.out) return null; // name cards have their own text animation
+  }
+  for (const a of TL.ads) {
+    if (t < a.start || t >= a.out) continue;
+    if (t < a.start + 0.64 || t >= a.out - 0.36) return null; // growing in / shrinking out
+    parts.push("ad" + a.index);
+  }
+  return parts.length ? parts.join("|") : null;
+}

@@ -342,10 +342,12 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   const file = useRef<File | null>(null);
+  const [fileReady, setFileReady] = useState(false);
   const vurl = o?.status === "done" ? o.video_url : null;
   useEffect(() => { // fetch the finished video ahead of time so sharing opens instantly
     file.current = null; if (!vurl) return;
-    fetch(vurl).then((r) => r.blob()).then((b) => { file.current = new File([b], "shabbos-zmanim.mp4", { type: "video/mp4" }); }).catch(() => {});
+    setFileReady(false);
+    fetch(vurl).then((r) => r.blob()).then((b) => { file.current = new File([b], "shabbos-zmanim.mp4", { type: "video/mp4" }); setFileReady(true); }).catch(() => setFileReady(true));
   }, [vurl]);
   const load = () => api({ action: "order_get", token }).then((r) => setO(r.order)).catch(() => setMissing(true));
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [token]);
@@ -358,7 +360,8 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
     try { // phones: share the video file itself -> pick WhatsApp -> pick the group or person
       if (file.current && (navigator as any).canShare?.({ files: [file.current] })) { await (navigator as any).share({ files: [file.current] }); return; }
     } catch (e: any) { if (e?.name === "AbortError") return; }
-    location.href = "https://wa.me/?text=" + encodeURIComponent(url); // fallback: share the link
+    // no file sharing here (computer browsers): save the video instead of sending a bare link
+    const a = document.createElement("a"); a.href = url + "?download=shabbos-zmanim.mp4"; a.download = "shabbos-zmanim.mp4"; document.body.appendChild(a); a.click(); a.remove();
   };
   const share = async () => {
     try { if ((navigator as any).share) await (navigator as any).share({ url: location.href, title: "Shabbos Zmanim video" }); else { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } } catch { }
@@ -367,7 +370,7 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
   return (
     <div className="narrow">
       <div className="card order">
-        {ready ? <button type="button" className="btn wa" onClick={waShare}><svg viewBox="0 0 24 24" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1.9 2 1.2 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z"/></svg>Share on WhatsApp</button>
+        {ready ? <button type="button" className="btn wa" onClick={waShare} disabled={!fileReady}><svg viewBox="0 0 24 24" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1.9 2 1.2 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z"/></svg>{fileReady ? "Share on WhatsApp" : "Getting the video ready…"}</button>
           : working ? <div className="wait"><span className="spin" /><div><b>Making your video…</b><small>This page updates by itself. You can close it and come back to this link.</small></div></div>
             : <div className="wait bad"><div><b>Something went wrong</b><small>Tap Edit and save again, or contact us.</small></div></div>}
         {o.video_url && <>
