@@ -167,13 +167,7 @@ export const Zmanim: React.FC<{ job: Job; assets?: AssetConfig; layers?: Layers 
           {B && <AeText text={"718\n871\n6666"} style={S.phone} x={540.339} y={1180} inT={H + 0.96} outT={H + 4.8} anim={CHARS(H + 0.96, H + 1.76)} />}
           {B && t >= E && <AbsoluteFill style={{ background: "#fff", opacity: kf(t, E, E + 0.76, 0, 1, endEase) }} />}
           {B && t >= E && <ShomrimLogo x={540} y={kf(t, E, E + 0.76, 336, 960, endEase)} scale={1} />}
-          {B && TL.anySponsor && (
-            <Sequence from={Math.round(E * FPS)} durationInFrames={Math.round(5.04 * FPS)} layout="none">
-              <Abs x={540} y={1793.52} w={685} h={530} scale={0.6}>
-                <OffthreadVideo src={asset("statusvids.webm")} transparent muted style={{ width: "100%", height: "100%" }} />
-              </Abs>
-            </Sequence>
-          )}
+          {/* statusvids.com credit removed at the user's request (2026-12-12) */}
         </>
       )}
     </AbsoluteFill>

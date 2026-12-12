@@ -58,7 +58,7 @@ export function buildTimeline(job: Job): Timeline {
 // The fixed parts (background, candles, logo, hotline, ending) depend only on these numbers,
 // so one pre-rendered "base" video serves every order with the same key.
 export function baseKey(TL: Timeline) {
-  return `${TL.frames}-${Math.round(TL.hotline * FPS)}-${TL.anySponsor ? 1 : 0}`;
+  return `v2-${TL.frames}-${Math.round(TL.hotline * FPS)}-${TL.anySponsor ? 1 : 0}`; // v2 = no statusvids credit
 }
 // first/last frame where customer layers can be on screen (title starts 0.56 s; cards/ads end before the hotline)
 export function overlayRange(TL: Timeline): [number, number] {
