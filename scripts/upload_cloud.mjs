@@ -25,7 +25,7 @@ async function put(bucket, p, file) {
 }
 
 if (what.has("assets")) {
-  for (const f of ["bg_plate.mp4", "candle_stick.png", "candle_fire.png", "shomrim_logo.png", "shomrim_logo_dark.png", "statusvids.webm"]) {
+  for (const f of ["bg_plate.mp4", "candle_stick.png", "candle_fire.png", "candle_flame.png", "shomrim_logo.png", "shomrim_logo_dark.png", "statusvids.webm"]) {
     await put("cloud-assets", f, path.join(root, "public", f)); console.log("asset", f);
   }
 }

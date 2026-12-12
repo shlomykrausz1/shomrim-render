@@ -88,15 +88,6 @@ function fromJob(j: any): { f: F; week: Week } {
 }
 
 // ---------------- small pieces ----------------
-const Ic: Record<string, React.ReactNode> = {
-  name: <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>,
-  logo: <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" /></svg>,
-  ad: <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>,
-  simcha: <svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" /></svg>,
-  up: <svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>,
-  none: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>,
-};
-
 function useAudio() {
   const ref = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -118,40 +109,39 @@ function useAudio() {
   return { play, stop: () => ref.current?.pause(), playing };
 }
 
-const Drop: React.FC<{ label: string; hint: string; busy: number | null; url?: string; onFile: (f: File) => void; onRemove: () => void; dark?: boolean; children?: React.ReactNode }> =
-  ({ label, hint, busy, url, onFile, onRemove, dark, children }) => (
-    <div className="drop-wrap">
-      <label className={"drop" + (url ? " has" : "")}>
-        <input type="file" accept="image/*,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }} />
-        {url ? <span className={"thumb" + (dark ? " dark" : "")}><img src={url} alt="" /></span> : <span className="drop-ic">{Ic.up}</span>}
-        <span className="drop-txt"><b>{url ? "Replace " + label.toLowerCase() : "Upload " + label.toLowerCase()}</b><small>{busy !== null ? `Uploading… ${Math.round(busy * 100)}%` : url ? "Tap to choose a different file" : hint}</small></span>
-        {busy !== null && <span className="bar"><i style={{ width: `${Math.round(busy * 100)}%` }} /></span>}
-      </label>
-      {url && <div className="drop-foot">{children}<button type="button" className="link" onClick={onRemove}>Remove</button></div>}
-    </div>
-  );
+const Card: React.FC<{ title: string; onFocus?: () => void; children: React.ReactNode }> = ({ title, onFocus, children }) => (
+  <section className="card" onFocusCapture={onFocus} onPointerDownCapture={onFocus}><h2>{title}</h2>{children}</section>
+);
 
-const Chips: React.FC<{ value: string; options: { he: string; en: string }[]; onChange: (v: string) => void; showHe?: boolean }> = ({ value, options, onChange, showHe }) => (
-  <div className="chips">
-    {options.map((o) => (
-      <button key={o.en} type="button" className={"chip" + (value === o.he ? " on" : "")} aria-pressed={value === o.he} onClick={() => onChange(o.he)}>
-        {showHe && o.he ? <span className="he" dir="rtl">{o.he}</span> : o.en}
-      </button>
-    ))}
+const Upload: React.FC<{ label: string; busy: number | null; url?: string; dark?: boolean; onFile: (f: File) => void; onRemove: () => void }> = ({ label, busy, url, dark, onFile, onRemove }) => (
+  <div className="up">
+    <label className={"up-btn" + (url ? " has" : "")}>
+      <input type="file" accept="image/*,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }} />
+      {url ? <span className={"thumb" + (dark ? " dark" : "")}><img src={url} alt="" /></span> : <span className="plus">+</span>}
+      <span>{busy !== null ? `Uploading ${Math.round(busy * 100)}%` : url ? `Change ${label}` : `Upload ${label}`}</span>
+    </label>
+    {url && <button type="button" className="x" aria-label={"Remove " + label} onClick={onRemove}>✕</button>}
   </div>
 );
 
-// ---------------- song picker ----------------
-const SongPicker: React.FC<{ cfg: Cfg; f: F; set: (p: Partial<F>) => void; audio: ReturnType<typeof useAudio> }> = ({ cfg, f, set, audio }) => {
+const Select: React.FC<{ label: string; value: string; options: { he: string; en: string }[]; onChange: (v: string) => void }> = ({ label, value, options, onChange }) => (
+  <label className="sel"><small>{label}</small>
+    <select dir="rtl" value={value} onChange={(e) => onChange(e.target.value)}>{options.map((o) => <option key={o.en} value={o.he}>{o.he || o.en}</option>)}</select>
+  </label>
+);
+
+// ---------------- music ----------------
+const Music: React.FC<{ cfg: Cfg; f: F; set: (p: Partial<F>) => void; audio: ReturnType<typeof useAudio> }> = ({ cfg, f, set, audio }) => {
+  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
   const [err, setErr] = useState("");
-  const list = cfg.songs.filter((s) => !search || s.name.toLowerCase().includes(search.toLowerCase()));
   const sel = f.song;
   const max = Math.max(0, (sel?.duration || 0) - 10);
+  const list = cfg.songs.filter((s) => !search || s.name.toLowerCase().includes(search.toLowerCase()));
   const own = async (file: File) => {
     setErr(""); setBusy(0);
-    try { const r = await uploadAudio(file, K, setBusy); set({ song: { name: file.name.replace(/\.[^.]+$/, ""), url: r.url, duration: r.duration, start: 0, own: true } }); }
+    try { const r = await uploadAudio(file, K, setBusy); set({ song: { name: file.name.replace(/\.[^.]+$/, ""), url: r.url, duration: r.duration, start: 0, own: true } }); setOpen(false); }
     catch (e: any) { setErr("Upload failed: " + e.message); }
     setBusy(null);
   };
@@ -165,47 +155,40 @@ const SongPicker: React.FC<{ cfg: Cfg; f: F; set: (p: Partial<F>) => void; audio
   return (
     <>
       {sel && (
-        <div className="chosen">
-          <div className="chosen-top">
-            <button type="button" className={"play" + (audio.playing === "sel" ? " on" : "")} onClick={() => audio.play("sel", sel.url, sel.start)} aria-label="Play">{audio.playing === "sel" ? "❚❚" : "▶"}</button>
-            <div className="chosen-nm"><small>{sel.own ? "Your song" : "Selected song"}</small><b>{cleanName(sel.name)}</b></div>
+        <div className="now">
+          <button type="button" className={"play" + (audio.playing === "sel" ? " on" : "")} onClick={() => audio.play("sel", sel.url, sel.start)} aria-label="Play">{audio.playing === "sel" ? "❚❚" : "▶"}</button>
+          <span className="now-nm">{cleanName(sel.name)}</span>
+          <button type="button" className="txt" onClick={() => setOpen(!open)}>{open ? "Done" : "Change"}</button>
+        </div>
+      )}
+      {sel && !open && max > 0 && (
+        <label className="range"><span>Starts at <b>{mmss(sel.start)}</b></span>
+          <input type="range" min={0} max={max} step={0.5} value={Math.min(sel.start, max)} onChange={(e) => set({ song: { ...sel, start: Number(e.target.value) } })} onPointerUp={() => audio.play("sel", sel.url, sel.start)} />
+        </label>
+      )}
+      {(open || !sel) && (
+        <div className="pick">
+          <div className="pick-tools">
+            <input type="search" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <label className="txt">Upload own<input type="file" accept="audio/*,.mp3,.m4a,.wav" hidden onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; if (x) own(x); }} /></label>
           </div>
-          <div className="start">
-            <div className="start-top"><span>Start from</span><b>{mmss(sel.start)}</b></div>
-            <input type="range" min={0} max={max || 0} step={0.5} value={Math.min(sel.start, max)} disabled={!max} aria-label="Song start point"
-              onChange={(e) => set({ song: { ...sel, start: Number(e.target.value) } })} onPointerUp={() => audio.play("sel", sel.url, sel.start)} />
-            <div className="nudge">
-              {[-5, -1, 1, 5].map((d) => <button key={d} type="button" onClick={() => { const s = Math.max(0, Math.min(max, sel.start + d)); set({ song: { ...sel, start: s } }); audio.play("sel", sel.url, s); }}>{d > 0 ? "+" + d : "−" + -d}s</button>)}
-            </div>
+          {busy !== null && <p className="hint">Uploading {Math.round(busy * 100)}%</p>}
+          {err && <p className="err">{err}</p>}
+          <div className="songs">
+            {list.map((s) => (
+              <div key={s.url} className={"song" + (sel?.url === s.url ? " on" : "")}>
+                <button type="button" className={"play sm" + (audio.playing === s.url ? " on" : "")} onClick={() => audio.play(s.url, s.url, 0)} aria-label={"Play " + s.name}>{audio.playing === s.url ? "❚❚" : "▶"}</button>
+                <button type="button" className="song-nm" onClick={() => { set({ song: { name: s.name, url: s.url, duration: s.duration, start: 0 } }); setOpen(false); audio.stop(); }}>{cleanName(s.name)}</button>
+              </div>
+            ))}
           </div>
         </div>
       )}
-      <div className="song-tools">
-        <input type="search" placeholder="Search songs…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label className="btn ghost sm">Upload your own<input type="file" accept="audio/*,.mp3,.m4a,.wav" hidden onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; if (x) own(x); }} /></label>
-      </div>
-      {busy !== null && <div className="bar line"><i style={{ width: `${Math.round(busy * 100)}%` }} /></div>}
-      {err && <p className="err">{err}</p>}
-      <div className="songs">
-        {list.map((s) => {
-          const on = sel?.url === s.url;
-          return (
-            <div key={s.url} className={"song" + (on ? " sel" : "")}>
-              <button type="button" className={"play sm" + (audio.playing === s.url ? " on" : "")} onClick={() => audio.play(s.url, s.url, on ? sel!.start : 0)} aria-label={"Play " + s.name}>{audio.playing === s.url ? "❚❚" : "▶"}</button>
-              <button type="button" className="song-nm" onClick={() => set({ song: { name: s.name, url: s.url, duration: s.duration, start: 0 } })}>
-                <span>{cleanName(s.name)}</span><small>{mmss(s.duration)}</small>
-              </button>
-              <span className={"tick" + (on ? " on" : "")} aria-hidden>✓</span>
-            </div>
-          );
-        })}
-        {!list.length && <p className="hint pad">No songs match “{search}”.</p>}
-      </div>
     </>
   );
 };
 
-// ---------------- live preview (one player: big at the top, small floating one while scrolling on phones) ----------------
+// ---------------- live preview (big at the top; small floating one while scrolling on phones) ----------------
 type Focus = "week" | "name" | "simcha" | "logo" | "ad" | "music";
 const Preview: React.FC<{ job: Job; cfg: Cfg; focus: Focus; onPlay?: () => void }> = ({ job, cfg, focus, onPlay }) => {
   const ref = useRef<PlayerRef>(null);
@@ -221,8 +204,7 @@ const Preview: React.FC<{ job: Job; cfg: Cfg; focus: Focus; onPlay?: () => void 
     io.observe(slot.current); return () => io.disconnect();
   }, [wide]);
   useEffect(() => { const p = ref.current; if (!p || !onPlay) return; p.addEventListener("play", onPlay); return () => p.removeEventListener("play", onPlay); }, [onPlay]);
-  // jump to the part of the video that matches what is being filled in
-  useEffect(() => {
+  useEffect(() => { // show the part of the video that matches what is being filled in
     const p = ref.current; if (!p || p.isPlaying()) return;
     const card = (k: string) => TL.cards.find((c) => c.kind === k);
     const t = focus === "name" ? (card("name")?.start ?? 6) + 1.4 : focus === "simcha" ? (card("name")?.start ?? 6) + 2.6
@@ -230,34 +212,30 @@ const Preview: React.FC<{ job: Job; cfg: Cfg; focus: Focus; onPlay?: () => void 
     p.seekTo(Math.min(TL.frames - 1, Math.round(t * FPS)));
   }, [focus, TL]);
   useEffect(() => { document.body.style.overflow = big ? "hidden" : ""; }, [big]);
+  const close = () => { setBig(false); ref.current?.pause(); };
   const mode = big ? "big" : pip ? "pip" : "inline";
   return (
     <div className="pv-slot">
-      {big && <div className="scrim" onClick={() => { setBig(false); ref.current?.pause(); }} />}
+      {big && <div className="scrim" onClick={close} />}
       <div className="pv-hold" ref={slot}><div className={"pv " + mode}>
         <div className="pv-frame" dir="ltr">
           <Player ref={ref} component={Zmanim as any} inputProps={props} durationInFrames={TL.frames} fps={FPS} compositionWidth={1080} compositionHeight={1920}
             style={{ width: "100%", height: "100%" }} controls={mode !== "pip"} clickToPlay={mode !== "pip"} acknowledgeRemotionLicense />
           {mode === "pip" && <button type="button" className="pv-tap" aria-label="Open preview" onClick={() => { setBig(true); setTimeout(() => ref.current?.play(), 50); }}><span>▶</span></button>}
-          {big && <button type="button" className="pv-close" aria-label="Close preview" onClick={() => { setBig(false); ref.current?.pause(); }}>✕</button>}
+          {big && <button type="button" className="pv-close" aria-label="Close preview" onClick={close}>✕</button>}
         </div>
       </div></div>
-      <p className="pv-cap"><span className="live" />Live preview · {mmss(TL.frames / FPS)}</p>
     </div>
   );
 };
 
 // ---------------- the order form ----------------
-const Step: React.FC<{ n: number; title: string; sub?: string; done?: boolean; onFocus: () => void; children: React.ReactNode }> = ({ n, title, sub, done, onFocus, children }) => (
-  <section className="step" onFocusCapture={onFocus} onPointerDownCapture={onFocus}>
-    <header className="step-h"><span className={"num" + (done ? " done" : "")}>{done ? "✓" : n}</span><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div></header>
-    {children}
-  </section>
-);
-
 const OrderForm: React.FC<{ cfg: Cfg; initial: F; extraWeek?: Week; token?: string; onSaved: (o: Order) => void; onCancel?: () => void }> = ({ cfg, initial, extraWeek, token, onSaved, onCancel }) => {
   const weeks = useMemo(() => { const u = upcoming(3); return extraWeek && !u.some((w) => w.id === extraWeek.id) ? [extraWeek, ...u] : u; }, [extraWeek]);
-  const [f, setF] = useState<F>(() => ({ ...initial, weekId: initial.weekId || weeks[0]?.id || "" }));
+  const [f, setF] = useState<F>(() => {
+    const s = cfg.songs[0];
+    return { ...initial, weekId: initial.weekId || weeks[0]?.id || "", song: initial.song || (s ? { name: s.name, url: s.url, duration: s.duration, start: 0 } : null) };
+  });
   const set = (p: Partial<F>) => setF((o) => ({ ...o, ...p }));
   const week = weeks.find((w) => w.id === f.weekId) || weeks[0];
   const parts = pkgOf(f.pkg).parts;
@@ -278,13 +256,11 @@ const OrderForm: React.FC<{ cfg: Cfg; initial: F; extraWeek?: Week; token?: stri
     } catch (e: any) { setErr("That file didn't upload: " + e.message); }
     setBusy((b) => ({ ...b, [slot]: null }));
   };
-  const detailsDone = (!parts.includes("name") || !!f.name.trim()) && (!parts.includes("simcha") || !!simchaText(f))
-    && (!parts.includes("logo") || !!f.logo) && (!parts.includes("ad") || !!f.ad);
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault(); setErr("");
     if (!week) return setErr("Please choose a Shabbos.");
-    if (parts.includes("name") && !f.name.trim()) return setErr("Please type the sponsor's name.");
-    if (parts.includes("simcha") && !simchaText(f)) return setErr("Please choose or type the simcha.");
+    if (parts.includes("name") && !f.name.trim()) return setErr("Please type the name.");
+    if (parts.includes("simcha") && !simchaText(f)) return setErr("Please type the simcha.");
     if (parts.includes("logo") && !f.logo) return setErr("Please upload the logo.");
     if (parts.includes("ad") && !f.ad) return setErr("Please upload the ad.");
     if (!f.song) return setErr("Please choose a song.");
@@ -294,92 +270,77 @@ const OrderForm: React.FC<{ cfg: Cfg; initial: F; extraWeek?: Week; token?: stri
     catch (e: any) { setErr("Couldn't send: " + e.message); }
     setSending(false);
   };
+  const on = (x: Focus) => () => setFocus(x);
 
   return (
     <form className="layout" onSubmit={submit} noValidate>
       <aside className="side"><Preview job={job} cfg={cfg} focus={focus} onPlay={audio.stop} /></aside>
       <div className="col">
-        {token && <div className="note">You're editing an order. When you save, a new video is made.</div>}
+        {token && <p className="note">Editing your order — saving makes a new video.</p>}
 
-        <Step n={1} title="Which Shabbos?" sub="Times are filled in for you from the Boro Park luach." done={!!week} onFocus={() => setFocus("week")}>
-          <div className="weeks" role="radiogroup">
+        <Card title="Shabbos" onFocus={on("week")}>
+          <div className="list" role="radiogroup">
             {weeks.map((w) => (
-              <button key={w.id} type="button" role="radio" aria-checked={w.id === week?.id} className={"week" + (w.id === week?.id ? " on" : "")} onClick={() => set({ weekId: w.id })}>
-                <span className="wk-top"><span className="wk-when">{w.id === "order" ? "Your order" : w.id === upcoming(1)[0]?.id ? "Coming up" : ""}</span>{w.type === "yomtov" && <span className="tag">Yom Tov</span>}</span>
-                <span className="wk-he">{w.label ?? (w.type === "shabbos" ? "פרשת" : "")} {w.parsha}</span>
-                <span className="wk-en">{w.en}{w.date ? " · " + niceDate(w.date) : ""}</span>
-                {w.specialEn && <span className="wk-sp">{w.specialEn}</span>}
-                <span className="wk-times"><span><small>Candles</small>{w.candle}</span><span><small>{w.endLabel ? "Motzei Shabbos" : w.type === "yomtov" ? "Yom Tov ends" : "Shabbos ends"}</small>{w.end}</span></span>
+              <button key={w.id} type="button" role="radio" aria-checked={w.id === week?.id} className={"opt" + (w.id === week?.id ? " on" : "")} onClick={() => set({ weekId: w.id })}>
+                <span className="opt-main">
+                  <b className="he" dir="rtl">{w.label ?? (w.type === "shabbos" ? "פרשת" : "")} {w.parsha}</b>
+                  <small>{w.date ? niceDate(w.date) : "Your order"}{w.specialEn ? " · " + w.specialEn : ""}</small>
+                </span>
+                <span className="opt-times">{w.candle} <i>·</i> {w.end}</span>
               </button>
             ))}
           </div>
-        </Step>
+        </Card>
 
-        <Step n={2} title="Choose a package" done onFocus={() => setFocus(parts.includes("name") ? "name" : parts.includes("logo") ? "logo" : parts.includes("ad") ? "ad" : "week")}>
+        <Card title="Sponsor" onFocus={on(parts.includes("name") ? "name" : parts.includes("logo") ? "logo" : parts.includes("ad") ? "ad" : "week")}>
           <div className="pkgs" role="radiogroup">
             {PKGS.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={f.pkg === p.id} className={"pkg" + (f.pkg === p.id ? " on" : "")} onClick={() => set({ pkg: p.id })}>
-                <span className="pkg-ics">{(p.parts.length ? p.parts : ["none"]).map((x) => <i key={x}>{Ic[x]}</i>)}</span>
-                <b>{p.title}</b>
-                <small>{p.parts.length ? p.parts.map((x) => ({ name: "Sponsor name", simcha: "simcha", logo: "logo", ad: "full-screen ad" } as any)[x]).join(" · ") : "Zmanim only"}</small>
-              </button>
+              <button key={p.id} type="button" role="radio" aria-checked={f.pkg === p.id} className={"pkg" + (f.pkg === p.id ? " on" : "")} onClick={() => set({ pkg: p.id })}>{p.title}</button>
             ))}
           </div>
-        </Step>
 
-        {parts.length > 0 && (
-          <Step n={3} title="Sponsor details" done={detailsDone} onFocus={() => {}}>
-            {parts.includes("name") && (
-              <div className="grp" onFocusCapture={() => setFocus("name")} onPointerDownCapture={() => setFocus("name")}>
-                <label className="lbl">Title</label>
-                <Chips value={f.title} options={TITLES} onChange={(v) => set({ title: v })} showHe />
-                <label className="lbl" htmlFor="nm">Name <span className="opt">in Yiddish / Hebrew, as it should appear</span></label>
-                <input id="nm" className="he-in" dir="rtl" type="text" value={f.name} placeholder="חיים ברוך בלומענבערג" onChange={(e) => set({ name: e.target.value })} />
-                <label className="lbl">After the name</label>
-                <Chips value={f.suffix} options={SUFFIXES} onChange={(v) => set({ suffix: v })} showHe />
+          {parts.includes("name") && (
+            <div className="fields" onFocusCapture={on("name")} onPointerDownCapture={on("name")}>
+              <input className="he-in" dir="rtl" type="text" value={f.name} placeholder="Name (in Yiddish)" aria-label="Sponsor name" onChange={(e) => set({ name: e.target.value })} />
+              <div className="two">
+                <Select label="Before name" value={f.title} options={TITLES} onChange={(v) => set({ title: v })} />
+                <Select label="After name" value={f.suffix} options={SUFFIXES} onChange={(v) => set({ suffix: v })} />
               </div>
-            )}
-            {parts.includes("simcha") && (
-              <div className="grp" onFocusCapture={() => setFocus("simcha")} onPointerDownCapture={() => setFocus("simcha")}>
-                <label className="lbl">The simcha</label>
-                <div className="chips">
-                  {SIMCHAS.map((s) => <button key={s.en} type="button" className={"chip" + (f.simcha === s.he ? " on" : "")} aria-pressed={f.simcha === s.he} onClick={() => set({ simcha: s.he })}>{s.en}</button>)}
-                </div>
-                {!f.simcha && <input className="he-in" dir="rtl" type="text" value={f.simchaOther} placeholder="למשל: הכנסת ספר תורה" onChange={(e) => set({ simchaOther: e.target.value })} autoFocus />}
-                <p className="hint">Shows as: <span className="he" dir="rtl">לרגל שמחת · {simchaText(f) || "…"} · למזל טוב</span></p>
-              </div>
-            )}
-            {parts.includes("logo") && (
-              <div className="grp" onFocusCapture={() => setFocus("logo")} onPointerDownCapture={() => setFocus("logo")}>
-                <label className="lbl">Logo</label>
-                <Drop label="Logo" hint="PNG, JPG or PDF · background is removed, logo turns white" busy={busy.logo ?? null} url={f.logo?.url} dark={f.logo?.bg === "dark"}
-                  onFile={(x) => upImage("logo", x)} onRemove={() => set({ logo: null })}>
-                  {f.logo && <label className="mini"><input type="checkbox" checked={f.logo.bg === "dark"} onChange={(e) => set({ logo: { ...f.logo!, bg: e.target.checked ? "dark" : "light" } })} /> Logo has a dark background</label>}
-                </Drop>
-              </div>
-            )}
-            {parts.includes("ad") && (
-              <div className="grp" onFocusCapture={() => setFocus("ad")} onPointerDownCapture={() => setFocus("ad")}>
-                <label className="lbl">Ad</label>
-                <Drop label="Ad" hint="JPG, PNG or PDF · shows full screen for 5 seconds" busy={busy.ad ?? null} url={f.ad || undefined}
-                  onFile={(x) => upImage("ad", x)} onRemove={() => set({ ad: "" })} />
-              </div>
-            )}
-          </Step>
-        )}
+            </div>
+          )}
+          {parts.includes("simcha") && (
+            <div className="fields" onFocusCapture={on("simcha")} onPointerDownCapture={on("simcha")}>
+              <label className="sel wide"><small>Simcha</small>
+                <select value={f.simcha} onChange={(e) => set({ simcha: e.target.value })}>{SIMCHAS.map((s) => <option key={s.en} value={s.he}>{s.en}</option>)}</select>
+              </label>
+              {!f.simcha && <input className="he-in" dir="rtl" type="text" value={f.simchaOther} placeholder="Type the simcha" onChange={(e) => set({ simchaOther: e.target.value })} />}
+            </div>
+          )}
+          {(parts.includes("logo") || parts.includes("ad")) && (
+            <div className="fields ups">
+              {parts.includes("logo") && <div onFocusCapture={on("logo")} onPointerDownCapture={on("logo")}>
+                <Upload label="logo" busy={busy.logo ?? null} url={f.logo?.url} dark={f.logo?.bg === "dark"} onFile={(x) => upImage("logo", x)} onRemove={() => set({ logo: null })} />
+              </div>}
+              {parts.includes("ad") && <div onFocusCapture={on("ad")} onPointerDownCapture={on("ad")}>
+                <Upload label="ad" busy={busy.ad ?? null} url={f.ad || undefined} onFile={(x) => upImage("ad", x)} onRemove={() => set({ ad: "" })} />
+              </div>}
+            </div>
+          )}
+          {f.logo && parts.includes("logo") && <label className="check"><input type="checkbox" checked={f.logo.bg === "dark"} onChange={(e) => set({ logo: { ...f.logo!, bg: e.target.checked ? "dark" : "light" } })} /> Logo is on a dark background</label>}
+        </Card>
 
-        <Step n={parts.length ? 4 : 3} title="Pick the music" sub="Tap ▶ to listen. Choose where the song starts." done={!!f.song} onFocus={() => setFocus("music")}>
-          <SongPicker cfg={cfg} f={f} set={set} audio={audio} />
-        </Step>
+        <Card title="Music" onFocus={on("music")}>
+          <Music cfg={cfg} f={f} set={set} audio={audio} />
+        </Card>
 
-        <Step n={parts.length ? 5 : 4} title="Your details" sub="So we can reach you if needed (optional)." done={!!f.contact.trim()} onFocus={() => {}}>
-          <input type="text" autoComplete="name" value={f.contact} placeholder="Name and phone number" onChange={(e) => set({ contact: e.target.value })} />
-        </Step>
+        <Card title="Your name & phone">
+          <input type="text" autoComplete="name" value={f.contact} placeholder="Optional" onChange={(e) => set({ contact: e.target.value })} />
+        </Card>
 
-        <div className="submit-bar">
+        <div className="bar-bottom">
           {err && <p className="err" role="alert">{err}</p>}
-          <button className="btn primary" disabled={sending}>{sending ? "Sending…" : token ? "Save & make the new video" : "Create my video"}</button>
-          {onCancel && <button type="button" className="link center" onClick={onCancel}>Cancel editing</button>}
+          <button className="btn primary" disabled={sending}>{sending ? "Sending…" : token ? "Save changes" : "Create video"}</button>
+          {onCancel && <button type="button" className="txt center" onClick={onCancel}>Cancel</button>}
         </div>
       </div>
     </form>
@@ -387,12 +348,6 @@ const OrderForm: React.FC<{ cfg: Cfg; initial: F; extraWeek?: Week; token?: stri
 };
 
 // ---------------- order page ----------------
-const STATUS: Record<string, [string, string]> = {
-  queued: ["In line", "Your video is waiting to be made. You can close this page and come back to this link."],
-  rendering: ["Making your video…", "This takes about a minute."],
-  done: ["Ready", "Your video is ready to download and share."],
-  error: ["Something went wrong", "Please tap Edit and send it again, or contact us."],
-};
 const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token }) => {
   const [o, setO] = useState<Order | null>(null);
   const [missing, setMissing] = useState(false);
@@ -400,41 +355,32 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
   const [copied, setCopied] = useState(false);
   const load = () => api({ action: "order_get", token }).then((r) => setO(r.order)).catch(() => setMissing(true));
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [token]);
-  if (missing) return <div className="narrow"><div className="step"><h2>Order not found</h2><p className="hint">This link isn't valid.</p></div></div>;
-  if (!o) return <div className="narrow"><div className="step"><p className="hint">Loading…</p></div></div>;
+  if (missing) return <div className="narrow"><div className="card"><h2>Order not found</h2><p className="hint">This link isn't valid.</p></div></div>;
+  if (!o) return <div className="narrow"><div className="card"><p className="hint">Loading…</p></div></div>;
   if (editing && cfg) { const { f, week } = fromJob(o.job); return <OrderForm cfg={cfg} initial={f} extraWeek={week} token={token} onSaved={(n) => { setO(n); setEditing(false); scrollTo(0, 0); }} onCancel={() => setEditing(false)} />; }
   const working = o.status === "queued" || o.status === "rendering";
-  const j = o.job || {};
-  const [st, msg] = STATUS[o.status] || [o.status, ""];
   const share = async () => {
     try { if ((navigator as any).share) await (navigator as any).share({ url: location.href, title: "Shabbos Zmanim video" }); else { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } } catch { }
   };
+  const ready = o.status === "done" && o.video_url;
   return (
     <div className="narrow">
-      <div className="step order">
-        <span className={"status st-" + o.status}>{working && <span className="spin" />}{st}</span>
-        <h2 className="he big">{j.parsha_label ?? (j.type === "yomtov" ? "" : "פרשת")} {j.parsha}</h2>
-        <p className="hint">{msg}</p>
-        {o.video_url && (
-          <>
-            {working && o.rendered_version && <p className="hint">This is the previous video — the new one is being made.</p>}
-            <video className="final" src={o.video_url} controls playsInline preload="metadata" />
-            <a className="btn primary" href={o.video_url + "?download=shomrim-zmanim.mp4"} download>Download video</a>
-          </>
-        )}
-        <div className="facts">
-          <span><small>Candles</small>{j.candle_lighting}</span><span><small>Ends</small>{j.end_time}</span>
-          {j.sponsor && <span className="wide"><small>Sponsor</small><b className="he" dir="rtl">{j.sponsor.name}</b></span>}
-          {j.song && <span className="wide"><small>Song</small>{cleanName(j.song.name || "")} · from {mmss(j.song.start || 0)}</span>}
+      <div className="card order">
+        {ready ? <a className="btn primary" href={o.video_url + "?download=shomrim-zmanim.mp4"} download>Download video</a>
+          : working ? <div className="wait"><span className="spin" /><div><b>Making your video…</b><small>This page updates by itself. You can close it and come back to this link.</small></div></div>
+            : <div className="wait bad"><div><b>Something went wrong</b><small>Tap Edit and save again, or contact us.</small></div></div>}
+        {o.video_url && <>
+          {working && <p className="hint">Below is the previous video; the new one is on its way.</p>}
+          {working && <a className="btn ghost" href={o.video_url + "?download=shomrim-zmanim.mp4"} download>Download previous video</a>}
+          <video className="final" src={o.video_url} controls playsInline preload="metadata" />
+        </>}
+        <div className="links">
+          {cfg && <button type="button" className="txt" onClick={() => setEditing(true)}>Edit</button>}
+          <button type="button" className="txt" onClick={share}>{copied ? "Link copied" : "Share link"}</button>
+          <a className="txt" href={"?k=" + encodeURIComponent(K)}>New order</a>
         </div>
-        <div className="row2">
-          {cfg && <button type="button" className="btn ghost" onClick={() => setEditing(true)}>Edit order</button>}
-          <button type="button" className="btn ghost" onClick={share}>{copied ? "Link copied ✓" : "Save / share link"}</button>
-        </div>
-        <p className="hint center">Keep this link to come back, download or make changes.</p>
-        <a className="link center" href={"?k=" + encodeURIComponent(K)}>+ Start a new order</a>
       </div>
-      {!o.video_url && cfg && <div className="step"><h2>Preview</h2><Preview job={o.job} cfg={cfg} focus="week" /></div>}
+      {!o.video_url && cfg && <div className="card"><h2>Preview</h2><Preview job={o.job} cfg={cfg} focus="week" /></div>}
     </div>
   );
 };
@@ -450,15 +396,12 @@ export const App: React.FC = () => {
   const first = upcoming(1)[0];
   return (
     <>
-      <header className="top">
-        {cfg && <img className="brand" src={cfg.assets + "shomrim_logo.png"} alt="" />}
-        <div><p className="eyebrow">Boro Park Shomrim</p><h1>Shabbos Zmanim Video</h1></div>
-      </header>
+      <header className="top">{cfg && <img src={cfg.assets + "shomrim_logo.png"} alt="" />}<h1>Shabbos Zmanim Video</h1></header>
       <main>
         {token ? <OrderPage cfg={cfg} token={token} />
-          : bad ? <div className="narrow"><div className="step"><h2>This link isn't valid</h2><p className="hint">Please ask for the correct link.</p></div></div>
-            : !first ? <div className="narrow"><div className="step"><h2>No upcoming dates</h2><p className="hint">The zmanim calendar needs updating for the new year.</p></div></div>
-              : !cfg ? <div className="narrow"><div className="step"><p className="hint">Loading…</p></div></div>
+          : bad ? <div className="narrow"><div className="card"><h2>This link isn't valid</h2></div></div>
+            : !first ? <div className="narrow"><div className="card"><h2>No upcoming dates</h2><p className="hint">The zmanim calendar needs updating.</p></div></div>
+              : !cfg ? <div className="narrow"><div className="card"><p className="hint">Loading…</p></div></div>
                 : <OrderForm cfg={cfg} initial={EMPTY(first.id)} onSaved={saved} />}
       </main>
     </>

@@ -1,6 +1,6 @@
 // The Shomrim BP zmanim video, rebuilt from "Shomrim Master.aep" (Main comp, 1080x1920, 25 fps).
 import React, { useMemo } from "react";
-import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, useCurrentFrame, getRemotionEnvironment } from "remotion";
 import { AeText, CHARS, GOLD, GOLD2, LINES, TextStyle, WORDS } from "./AeText";
 import { NameCard } from "./NameCard";
 import { aeEase, kf, kfs } from "./anim";
@@ -44,7 +44,10 @@ const ShomrimLogo: React.FC<{ x: number; y: number; scale: number; dark?: boolea
 const Candle: React.FC<{ x: number; y: number }> = ({ x, y }) => (
   <Abs x={x} y={y} w={318} h={1152}>
     <Img src={asset("candle_stick.png")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
-    <Img src={asset("candle_fire.png")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", mixBlendMode: "lighten" }} />
+    {getRemotionEnvironment().isRendering
+      ? <Img src={asset("candle_fire.png")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", mixBlendMode: "lighten" }} />
+      : /* live preview: iPhone Safari can't blend over video, so use a see-through flame */
+        <Img src={asset("candle_flame.png")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />}
   </Abs>
 );
 
