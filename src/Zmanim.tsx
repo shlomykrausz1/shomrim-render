@@ -90,7 +90,10 @@ const AdCard: React.FC<{ url: string; start: number; out: number }> = ({ url, st
   return (
     <Abs x={540} y={1222.186} w={594} h={774} scale={s}>
       <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#fff", clipPath: "inset(0px 2.74px 0px 1.46px round 33.12px)" }}>
-        <Img src={url} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(50px)", transform: "scale(1.2)" }} />
+        {/* blurred backdrop drawn at 1/8 size and scaled up: looks the same, ~60x less blur work per frame */}
+        <div style={{ position: "absolute", width: 594 / 8, height: 774 / 8, left: (594 - 594 / 8) / 2, top: (774 - 774 / 8) / 2, transform: "scale(9.6)" }}>
+          <Img src={url} style={{ width: "100%", height: "100%", objectFit: "cover", filter: "blur(6.25px)" }} />
+        </div>
         <Img src={url} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
       </div>
     </Abs>
