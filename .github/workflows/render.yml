@@ -28,11 +28,23 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install
+      - name: Installed packages (cached)
         if: steps.peek.outputs.pending != '0'
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libxkbcommon0 libpango-1.0-0 libcairo2 libasound2t64 >/dev/null
-          npm ci --no-audit --no-fund
+        id: nmcache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Prepared video code (cached)
+        if: steps.peek.outputs.pending != '0'
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache
+          key: webpack-${{ hashFiles('src/**', 'package-lock.json') }}
+          restore-keys: webpack-
+      - name: Install
+        if: steps.peek.outputs.pending != '0' && steps.nmcache.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
       - name: ffmpeg (cached)
         if: steps.peek.outputs.pending != '0'
         id: ffcache
