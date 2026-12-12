@@ -59,7 +59,7 @@ export async function renderOrder({ serveUrl, job, assets, base, out, ffmpeg = "
   const fc = `[0:v][1:v]overlay=eof_action=pass:format=yuv420,format=yuv420p[v]` + (song ? `;[2:a]atrim=0:${T.toFixed(3)},asetpts=N/SR/TB,${env}[a]` : "");
   args.push("-filter_complex", fc, "-map", "[v]");
   if (song) args.push("-map", "[a]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000");
-  args.push("-c:v", "libx264", "-preset", "superfast", "-threads", String(threads), "-b:v", "5M", "-maxrate", "7M", "-bufsize", "10M", "-r", "25", "-t", T.toFixed(3), "-movflags", "+faststart", out);
+  args.push("-c:v", "libx264", "-preset", "superfast", "-threads", String(threads), "-b:v", "3600k", "-maxrate", "5M", "-bufsize", "7200k", "-r", "25", "-t", T.toFixed(3), "-movflags", "+faststart", out);
   const ff = spawn(ffmpeg, args, { stdio: ["pipe", "inherit", "inherit"] });
   const ffDone = new Promise((res, rej) => { ff.on("error", rej); ff.on("close", (c) => (c === 0 ? res() : rej(new Error("ffmpeg exit " + c)))); });
   ff.stdin.on("error", () => {}); // a crash shows up in ffDone

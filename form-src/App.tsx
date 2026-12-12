@@ -343,14 +343,20 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
   const [copied, setCopied] = useState(false);
   const file = useRef<File | null>(null);
   const [fileReady, setFileReady] = useState(false);
+  const [filePct, setFilePct] = useState(0);
   const vurl = o?.status === "done" ? o.video_url : null;
   useEffect(() => { // fetch the finished video ahead of time so sharing opens instantly
     file.current = null; if (!vurl) return;
-    setFileReady(false);
-    fetch(vurl).then((r) => r.blob()).then((b) => { file.current = new File([b], "shabbos-zmanim.mp4", { type: "video/mp4" }); setFileReady(true); }).catch(() => setFileReady(true));
+    setFileReady(false); setFilePct(0);
+    (async () => { // download the finished video once, showing progress on the button
+      const r = await fetch(vurl); const total = Number(r.headers.get("content-length")) || 0;
+      const rd = r.body!.getReader(); const parts: Uint8Array[] = []; let got = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) setFilePct(Math.round((got / total) * 100)); }
+      file.current = new File(parts as BlobPart[], "shabbos-zmanim.mp4", { type: "video/mp4" }); setFileReady(true);
+    })().catch(() => setFileReady(true));
   }, [vurl]);
   const load = () => api({ action: "order_get", token }).then((r) => setO(r.order)).catch(() => setMissing(true));
-  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [token]);
+  useEffect(() => { load(); const t = setInterval(load, 2000); return () => clearInterval(t); }, [token]); // check often: a video takes ~40 s
   if (missing) return <div className="narrow"><div className="card"><h2>Order not found</h2><p className="hint">This link isn't valid.</p></div></div>;
   if (!o) return <div className="narrow"><div className="card"><p className="hint">Loading…</p></div></div>;
   if (editing && cfg) { const { f, week } = fromJob(o.job); return <OrderForm cfg={cfg} initial={f} extraWeek={week} token={token} onSaved={(n) => { setO(n); setEditing(false); scrollTo(0, 0); }} onCancel={() => setEditing(false)} />; }
@@ -370,8 +376,8 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
   return (
     <div className="narrow">
       <div className="card order">
-        {ready ? <button type="button" className="btn wa" onClick={waShare} disabled={!fileReady}><svg viewBox="0 0 24 24" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1.9 2 1.2 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z"/></svg>{fileReady ? "Share on WhatsApp" : "Getting the video ready…"}</button>
-          : working ? <div className="wait"><span className="spin" /><div><b>Making your video…</b><small>This page updates by itself. You can close it and come back to this link.</small></div></div>
+        {ready ? <button type="button" className="btn wa" onClick={waShare} disabled={!fileReady}><svg viewBox="0 0 24 24" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1.9 2 1.2 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z"/></svg>{fileReady ? "Share on WhatsApp" : `Getting the video ready… ${filePct}%`}</button>
+          : working ? <div className="wait"><span className="spin" /><div><b>Making your video…</b><small>Usually ready in under a minute. This page updates by itself.</small></div></div>
             : <div className="wait bad"><div><b>Something went wrong</b><small>Tap Edit and save again, or contact us.</small></div></div>}
         {o.video_url && <>
           {working && <p className="hint">Below is the previous video; the new one is on its way.</p>}
