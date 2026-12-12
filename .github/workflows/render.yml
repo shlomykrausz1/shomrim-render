@@ -33,9 +33,22 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libxkbcommon0 libpango-1.0-0 libcairo2 libasound2t64 >/dev/null
           npm ci --no-audit --no-fund
+      - name: ffmpeg (cached)
+        if: steps.peek.outputs.pending != '0'
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: ~/ffmpeg
+          key: ffmpeg-static-7
+      - name: Get ffmpeg
+        if: steps.peek.outputs.pending != '0' && steps.ffcache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/ffmpeg && cd ~/ffmpeg
+          curl -sL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar xJ --strip-components=1
+          ./ffmpeg -version | head -1
       - name: Render
         if: steps.peek.outputs.pending != '0'
-        run: node scripts/worker.mjs
+        run: FFMPEG=$HOME/ffmpeg/ffmpeg node scripts/worker.mjs
         env:
           SZ_API: ${{ vars.SZ_API }}
           SZ_RENDER_KEY: ${{ secrets.SZ_RENDER_KEY }}

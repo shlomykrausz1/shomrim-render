@@ -54,3 +54,26 @@ export function buildTimeline(job: Job): Timeline {
   total = frames / FPS;
   return { cards, ads, introOut: lastCardOut, hotline: H, ending: E, total, frames, anySponsor: N > 0 };
 }
+
+// The fixed parts (background, candles, logo, hotline, ending) depend only on these numbers,
+// so one pre-rendered "base" video serves every order with the same key.
+export function baseKey(TL: Timeline) {
+  return `${TL.frames}-${Math.round(TL.hotline * FPS)}-${TL.anySponsor ? 1 : 0}`;
+}
+// first/last frame where customer layers can be on screen (title starts 0.56 s; cards/ads end before the hotline)
+export function overlayRange(TL: Timeline): [number, number] {
+  const ends = [T.ZMANIM_END, ...(TL.introOut !== null ? [TL.introOut] : []), ...TL.cards.map((c) => c.out), ...TL.ads.map((a) => a.out)];
+  return [Math.floor(0.56 * FPS), Math.min(TL.frames - 1, Math.ceil(Math.max(...ends) * FPS) + 1)];
+}
+// one fake job per possible structure (0-3 cards x 0-2 ads), used to pre-render the bases
+export function structureJobs() {
+  const out: { cards: number; ads: number; job: import("./job").Job }[] = [];
+  for (let c = 0; c <= 3; c++) for (let a = 0; a <= 2; a++) {
+    out.push({ cards: c, ads: a, job: {
+      parsha: "x", candle_lighting: "1:00", end_time: "2:00",
+      sponsor: c >= 1 ? { name: "x" } : null, dedication: c >= 2 ? { name: "x" } : null,
+      logo: c >= 3 ? { url: "x" } : null, ads: Array(a).fill("x"),
+    } });
+  }
+  return out;
+}

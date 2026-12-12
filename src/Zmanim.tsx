@@ -94,7 +94,11 @@ const AdCard: React.FC<{ url: string; start: number; out: number }> = ({ url, st
   );
 };
 
-export const Zmanim: React.FC<{ job: Job; assets?: AssetConfig }> = ({ job, assets }) => {
+// layers: "all" = the whole video; "base" = only the parts that are the same in every video of this length
+// (background, candles, Shomrim logo, hotline, ending); "overlay" = only the customer's parts, on a clear background.
+export type Layers = "all" | "base" | "overlay";
+export const Zmanim: React.FC<{ job: Job; assets?: AssetConfig; layers?: Layers }> = ({ job, assets, layers = "all" }) => {
+  const B = layers !== "overlay", O = layers !== "base";
   setAssetConfig(assets);
   const frame = useCurrentFrame();
   const t = frame / FPS;
@@ -117,23 +121,23 @@ export const Zmanim: React.FC<{ job: Job; assets?: AssetConfig }> = ({ job, asse
   };
 
   return (
-    <AbsoluteFill style={{ background: "#fff", overflow: "hidden" }}>
+    <AbsoluteFill style={{ background: B ? "#fff" : "transparent", overflow: "hidden" }}>
       <KeyFilters />
-      <OffthreadVideo src={asset("bg_plate.mp4")} muted playbackRate={plateRate} style={{ position: "absolute", inset: 0, width: 1080, height: 1920 }} />
-      {song && <Audio src={url(song.url)} startFrom={Math.round((song.start || 0) * FPS)} volume={songVol} />}
+      {B && <OffthreadVideo src={asset("bg_plate.mp4")} muted playbackRate={plateRate} style={{ position: "absolute", inset: 0, width: 1080, height: 1920 }} />}
+      {layers === "all" && song && <Audio src={url(song.url)} startFrom={Math.round((song.start || 0) * FPS)} volume={songVol} />}
       {ready && (
         <>
-          {t < 0.04 && <ShomrimLogo x={540} y={960} scale={1} />}
-          {t < 0.8 && <ShomrimLogo x={540} y={336} scale={kf(t, 0, 0.52, 0, 1, E_POP)} dark />}
-          {t >= 0.08 && t < E && <ShomrimLogo x={540} y={336} scale={kf(t, 0.08, 0.6, 0, 1, E_POP)} />}
-          {t >= 0.32 && t < 11.36 && <Candle x={kfs(t, [[0.32, 1233], [1.08, 901, aeEase(0.01, 100)], [9.88, 901], [10.4, 1319, aeEase(90.587, 4.216)]])} y={1244} />}
-          {t >= 0.4 && t < 11.36 && <Candle x={kfs(t, [[0.4, 1315], [1.16, 983, aeEase(0.01, 100)], [9.72, 983], [10.24, 1401, aeEase(90.587, 4.216)]])} y={1284} />}
-          {titleScale > 0 && (
+          {B && t < 0.04 && <ShomrimLogo x={540} y={960} scale={1} />}
+          {B && t < 0.8 && <ShomrimLogo x={540} y={336} scale={kf(t, 0, 0.52, 0, 1, E_POP)} dark />}
+          {B && t >= 0.08 && t < E && <ShomrimLogo x={540} y={336} scale={kf(t, 0.08, 0.6, 0, 1, E_POP)} />}
+          {B && t >= 0.32 && t < 11.36 && <Candle x={kfs(t, [[0.32, 1233], [1.08, 901, aeEase(0.01, 100)], [9.88, 901], [10.4, 1319, aeEase(90.587, 4.216)]])} y={1244} />}
+          {B && t >= 0.4 && t < 11.36 && <Candle x={kfs(t, [[0.4, 1315], [1.16, 983, aeEase(0.01, 100)], [9.72, 983], [10.24, 1401, aeEase(90.587, 4.216)]])} y={1284} />}
+          {O && titleScale > 0 && (
             <div style={{ position: "absolute", inset: 0, transformOrigin: "540px 665.77px", transform: `scale(${titleScale})` }}>
               <AeText text={yt ? "זמנים\nליום\nטוב" : "זמנים\nלשבת\nקודש"} style={S.title} x={540.315} y={818.135} inT={0.56} outT={5} anim={WORDS(0.56, 2)} />
             </div>
           )}
-          {t < 10.52 && (
+          {O && t < 10.52 && (
             <div style={{ position: "absolute", inset: 0, clipPath: CARD_CLIP }}>
               <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(${nullX}px, 1308px) scale(0.81)` }}>
                 <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(2.677px, ${parshaY}px) scale(1.23457)` }}>
@@ -151,16 +155,16 @@ export const Zmanim: React.FC<{ job: Job; assets?: AssetConfig }> = ({ job, asse
               </div>
             </div>
           )}
-          {TL.introOut !== null && <AeText text={intro} style={S.intro} x={539.976} y={743.537} inT={10.24} outT={TL.introOut} anim={WORDS(10.24, 11.68)} />}
-          {TL.cards.map((c) =>
+          {O && TL.introOut !== null && <AeText text={intro} style={S.intro} x={539.976} y={743.537} inT={10.24} outT={TL.introOut} anim={WORDS(10.24, 11.68)} />}
+          {O && TL.cards.map((c) =>
             c.kind === "logo" ? <LogoCard key={c.kind} url={url(job.logo!.url)} bg={job.logo!.bg || "light"} start={c.start} out={c.out} />
               : <NameCard key={c.kind} block={(c.kind === "name" ? job.sponsor : job.dedication)!} start={c.start} out={c.out} />)}
-          {TL.ads.map((a) => <AdCard key={a.index} url={url(a.url)} start={a.start} out={a.out} />)}
-          <AeText text={"24 שעה\nהאטליין"} style={S.hot} x={540} y={838} inT={H} outT={H + 4.8} anim={LINES(H - 0.08, H + 1.36)} />
-          <AeText text={"718\n871\n6666"} style={S.phone} x={540.339} y={1180} inT={H + 0.96} outT={H + 4.8} anim={CHARS(H + 0.96, H + 1.76)} />
-          {t >= E && <AbsoluteFill style={{ background: "#fff", opacity: kf(t, E, E + 0.76, 0, 1, endEase) }} />}
-          {t >= E && <ShomrimLogo x={540} y={kf(t, E, E + 0.76, 336, 960, endEase)} scale={1} />}
-          {TL.anySponsor && (
+          {O && TL.ads.map((a) => <AdCard key={a.index} url={url(a.url)} start={a.start} out={a.out} />)}
+          {B && <AeText text={"24 שעה\nהאטליין"} style={S.hot} x={540} y={838} inT={H} outT={H + 4.8} anim={LINES(H - 0.08, H + 1.36)} />}
+          {B && <AeText text={"718\n871\n6666"} style={S.phone} x={540.339} y={1180} inT={H + 0.96} outT={H + 4.8} anim={CHARS(H + 0.96, H + 1.76)} />}
+          {B && t >= E && <AbsoluteFill style={{ background: "#fff", opacity: kf(t, E, E + 0.76, 0, 1, endEase) }} />}
+          {B && t >= E && <ShomrimLogo x={540} y={kf(t, E, E + 0.76, 336, 960, endEase)} scale={1} />}
+          {B && TL.anySponsor && (
             <Sequence from={Math.round(E * FPS)} durationInFrames={Math.round(5.04 * FPS)} layout="none">
               <Abs x={540} y={1793.52} w={685} h={530} scale={0.6}>
                 <OffthreadVideo src={asset("statusvids.webm")} transparent muted style={{ width: "100%", height: "100%" }} />
