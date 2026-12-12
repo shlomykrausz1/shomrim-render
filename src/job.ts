@@ -19,7 +19,7 @@ export type Job = {
   end_label?: string;
   sponsor?: NameBlock | null;
   dedication?: NameBlock | null;
-  logo?: { url: string; bg?: "light" | "dark" } | null;
+  logo?: { url: string; bg?: "light" | "dark" | "ready" } | null; // "ready" = already white with background removed
   ads?: string[];
   song?: { url: string; start?: number; volume?: number } | null;
 };

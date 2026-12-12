@@ -71,13 +71,13 @@ const KeyFilters: React.FC = () => (
   </svg>
 );
 
-const LogoCard: React.FC<{ url: string; bg: "light" | "dark"; start: number; out: number }> = ({ url, bg, start, out }) => {
+const LogoCard: React.FC<{ url: string; bg: "light" | "dark" | "ready"; start: number; out: number }> = ({ url, bg, start, out }) => {
   const t = useCurrentFrame() / FPS;
   if (t < start + 0.28 || t >= out) return null;
   const s = kf(t, start + 0.28, start + 1.28, 0, 0.54667, aeEase(0.1, 100));
   return (
     <Abs x={540} y={1248.679} w={1800} h={1800} scale={s}>
-      <Img src={url} style={{ width: "100%", height: "100%", objectFit: "contain", filter: `url(#sz-key-${bg})` }} />
+      <Img src={url} style={{ width: "100%", height: "100%", objectFit: "contain", ...(bg === "ready" ? {} : { filter: `url(#sz-key-${bg})` }) }} />
     </Abs>
   );
 };

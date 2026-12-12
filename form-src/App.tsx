@@ -47,7 +47,7 @@ const SIMCHAS = [
 type F = {
   weekId: string; pkg: PkgId;
   title: string; name: string; suffix: string; simcha: string; simchaOther: string;
-  logo: { url: string; bg: "light" | "dark" } | null; ad: string;
+  logo: { url: string; bg: "light" | "dark" | "ready" } | null; ad: string;
   song: { name: string; url: string; duration: number; start: number; own?: boolean } | null;
   contact: string;
 };
@@ -312,22 +312,17 @@ const OrderForm: React.FC<{ cfg: Cfg; initial: F; extraWeek?: Week; token?: stri
           {(parts.includes("logo") || parts.includes("ad")) && (
             <div className="fields ups">
               {parts.includes("logo") && <div onFocusCapture={on("logo")} onPointerDownCapture={on("logo")}>
-                <Upload label="logo" busy={busy.logo ?? null} url={f.logo?.url} dark={f.logo?.bg === "dark"} onFile={(x) => upImage("logo", x)} onRemove={() => set({ logo: null })} />
+                <Upload label="logo" busy={busy.logo ?? null} url={f.logo?.url} dark onFile={(x) => upImage("logo", x)} onRemove={() => set({ logo: null })} />
               </div>}
               {parts.includes("ad") && <div onFocusCapture={on("ad")} onPointerDownCapture={on("ad")}>
                 <Upload label="ad" busy={busy.ad ?? null} url={f.ad || undefined} onFile={(x) => upImage("ad", x)} onRemove={() => set({ ad: "" })} />
               </div>}
             </div>
           )}
-          {f.logo && parts.includes("logo") && <label className="check"><input type="checkbox" checked={f.logo.bg === "dark"} onChange={(e) => set({ logo: { ...f.logo!, bg: e.target.checked ? "dark" : "light" } })} /> Logo is on a dark background</label>}
         </Card>
 
         <Card title="Music" onFocus={on("music")}>
           <Music cfg={cfg} f={f} set={set} audio={audio} />
-        </Card>
-
-        <Card title="Your name & phone">
-          <input type="text" autoComplete="name" value={f.contact} placeholder="Optional" onChange={(e) => set({ contact: e.target.value })} />
         </Card>
 
         <div className="bar-bottom">

@@ -58,8 +58,8 @@ function fit(c: HTMLCanvasElement, max: number) {
   const g = o.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, o.width, o.height);
   return o;
 }
-// same rule as the After Effects build: 3+ solid corners that are dark => dark background
-function logoBg(c: HTMLCanvasElement): "light" | "dark" {
+// (older orders) same rule as the After Effects build: 3+ solid corners that are dark => dark background
+export function logoBg(c: HTMLCanvasElement): "light" | "dark" {
   const s = canvas(16, 16), g = s.getContext("2d")!; g.drawImage(c, 0, 0, 16, 16);
   const d = g.getImageData(0, 0, 16, 16).data; let lum = 0, n = 0;
   for (const i of [0, 15, 240, 255]) { const o = i * 4; if (d[o + 3] >= 128) { lum += 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2]; n++; } }
@@ -79,10 +79,34 @@ async function upload(blob: Blob, kind: "image" | "audio", ext: string, k: strin
   return public_url as string;
 }
 
+// Make the logo solid white and remove its background (any color), right here in the browser.
+// Transparent PNGs keep their shape; otherwise the background color is read from the image's edges
+// and everything close to it becomes see-through, with soft edges.
+export function whiteLogo(src: HTMLCanvasElement) {
+  const w = src.width, h = src.height, c = canvas(w, h), g = c.getContext("2d")!;
+  g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, w, h), d = img.data;
+  const edge: number[] = []; const step = Math.max(1, Math.floor((w + h) / 400));
+  for (let x = 0; x < w; x += step) edge.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y += step) edge.push(y * w, y * w + w - 1);
+  const solid = edge.filter((i) => d[i * 4 + 3] >= 128);
+  const keyed = solid.length > edge.length * 0.5; // the edges are a solid color -> that's the background
+  let br = 0, bgc = 0, bb = 0;
+  if (keyed) {
+    const med = (ch: number) => { const v = solid.map((i) => d[i * 4 + ch]).sort((a, b) => a - b); return v[v.length >> 1]; };
+    br = med(0); bgc = med(1); bb = med(2);
+  }
+  for (let o = 0; o < d.length; o += 4) {
+    let a = d[o + 3] / 255;
+    if (keyed) { const dist = Math.hypot(d[o] - br, d[o + 1] - bgc, d[o + 2] - bb); a *= Math.min(1, Math.max(0, (dist - 30) / 60)); }
+    d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = Math.round(a * 255);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
 export async function uploadLogo(file: File, k: string, onP?: (p: number) => void) {
-  const c = fit(await fileToCanvas(file), 1800);
-  const bg = logoBg(c);
-  return { url: await upload(await toBlob(c, "image/png"), "image", "png", k, onP), bg };
+  const c = whiteLogo(fit(await fileToCanvas(file), 1800));
+  return { url: await upload(await toBlob(c, "image/png"), "image", "png", k, onP), bg: "ready" as const };
 }
 export async function uploadAd(file: File, k: string, onP?: (p: number) => void) {
   const c = fit(await fileToCanvas(file), 1800);
