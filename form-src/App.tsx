@@ -11,7 +11,7 @@ type Cfg = { assets: string; fonts: Record<string, string>; songs: Song[] };
 type Order = { token: string; status: string; job: any; version: number; rendered_version: number | null; video_url: string | null; error: string | null; updated_at: string };
 
 const q = new URLSearchParams(location.search);
-const K = q.get("k") || "";
+const K = q.get("k") || "7ba2929537a6820173"; // the form key (same one that was in the shared link)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const cleanName = (n: string) => n.replace(/\s[A-Za-z0-9_-]{11}(\s\d+)*$/, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
 const useWide = () => {
@@ -192,17 +192,10 @@ const Music: React.FC<{ cfg: Cfg; f: F; set: (p: Partial<F>) => void; audio: Ret
 type Focus = "week" | "name" | "simcha" | "logo" | "ad" | "music";
 const Preview: React.FC<{ job: Job; cfg: Cfg; focus: Focus; onPlay?: () => void }> = ({ job, cfg, focus, onPlay }) => {
   const ref = useRef<PlayerRef>(null);
-  const slot = useRef<HTMLDivElement>(null);
   const wide = useWide();
-  const [pip, setPip] = useState(false);
   const [big, setBig] = useState(false);
   const TL = useMemo(() => buildTimeline(job), [job]);
   const props = useMemo(() => ({ job, assets: { base: cfg.assets, fonts: cfg.fonts } }), [job, cfg]);
-  useEffect(() => {
-    if (wide || !slot.current) { setPip(false); return; }
-    const io = new IntersectionObserver(([e]) => setPip(e.intersectionRatio < 0.25), { threshold: [0, 0.25, 0.5] });
-    io.observe(slot.current); return () => io.disconnect();
-  }, [wide]);
   useEffect(() => { const p = ref.current; if (!p || !onPlay) return; p.addEventListener("play", onPlay); return () => p.removeEventListener("play", onPlay); }, [onPlay]);
   useEffect(() => { // show the part of the video that matches what is being filled in
     const p = ref.current; if (!p || p.isPlaying()) return;
@@ -213,15 +206,15 @@ const Preview: React.FC<{ job: Job; cfg: Cfg; focus: Focus; onPlay?: () => void 
   }, [focus, TL]);
   useEffect(() => { document.body.style.overflow = big ? "hidden" : ""; }, [big]);
   const close = () => { setBig(false); ref.current?.pause(); };
-  const mode = big ? "big" : pip ? "pip" : "inline";
+  const mode = big ? "big" : "inline";
   return (
     <div className="pv-slot">
       {big && <div className="scrim" onClick={close} />}
-      <div className="pv-hold" ref={slot}><div className={"pv " + mode}>
+      <div className="pv-hold"><div className={"pv " + mode}>
         <div className="pv-frame" dir="ltr">
-          <Player ref={ref} component={Zmanim as any} inputProps={props} durationInFrames={TL.frames} fps={FPS} compositionWidth={1080} compositionHeight={1920}
-            style={{ width: "100%", height: "100%" }} controls={mode !== "pip"} clickToPlay={mode !== "pip"} acknowledgeRemotionLicense />
-          {mode === "pip" && <button type="button" className="pv-tap" aria-label="Open preview" onClick={() => { setBig(true); setTimeout(() => ref.current?.play(), 50); }}><span>▶</span></button>}
+          <Player key={TL.frames} ref={ref} component={Zmanim as any} inputProps={props} durationInFrames={TL.frames} fps={FPS} compositionWidth={1080} compositionHeight={1920}
+            style={{ width: "100%", height: "100%" }} controls clickToPlay acknowledgeRemotionLicense />
+          {!wide && !big && <button type="button" className="pv-grow" aria-label="Bigger preview" onClick={() => setBig(true)}>⤢</button>}
           {big && <button type="button" className="pv-close" aria-label="Close preview" onClick={close}>✕</button>}
         </div>
       </div></div>
@@ -353,12 +346,25 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
   const [missing, setMissing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const file = useRef<File | null>(null);
+  const vurl = o?.status === "done" ? o.video_url : null;
+  useEffect(() => { // fetch the finished video ahead of time so sharing opens instantly
+    file.current = null; if (!vurl) return;
+    fetch(vurl).then((r) => r.blob()).then((b) => { file.current = new File([b], "shabbos-zmanim.mp4", { type: "video/mp4" }); }).catch(() => {});
+  }, [vurl]);
   const load = () => api({ action: "order_get", token }).then((r) => setO(r.order)).catch(() => setMissing(true));
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [token]);
   if (missing) return <div className="narrow"><div className="card"><h2>Order not found</h2><p className="hint">This link isn't valid.</p></div></div>;
   if (!o) return <div className="narrow"><div className="card"><p className="hint">Loading…</p></div></div>;
   if (editing && cfg) { const { f, week } = fromJob(o.job); return <OrderForm cfg={cfg} initial={f} extraWeek={week} token={token} onSaved={(n) => { setO(n); setEditing(false); scrollTo(0, 0); }} onCancel={() => setEditing(false)} />; }
   const working = o.status === "queued" || o.status === "rendering";
+  const waShare = async () => {
+    const url = o.video_url!;
+    try { // phones: share the video file itself -> pick WhatsApp -> pick the group or person
+      if (file.current && (navigator as any).canShare?.({ files: [file.current] })) { await (navigator as any).share({ files: [file.current] }); return; }
+    } catch (e: any) { if (e?.name === "AbortError") return; }
+    location.href = "https://wa.me/?text=" + encodeURIComponent(url); // fallback: share the link
+  };
   const share = async () => {
     try { if ((navigator as any).share) await (navigator as any).share({ url: location.href, title: "Shabbos Zmanim video" }); else { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } } catch { }
   };
@@ -366,7 +372,7 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
   return (
     <div className="narrow">
       <div className="card order">
-        {ready ? <a className="btn primary" href={o.video_url + "?download=shomrim-zmanim.mp4"} download>Download video</a>
+        {ready ? <button type="button" className="btn wa" onClick={waShare}><svg viewBox="0 0 24 24" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1.9 2 1.2 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z"/></svg>Share on WhatsApp</button>
           : working ? <div className="wait"><span className="spin" /><div><b>Making your video…</b><small>This page updates by itself. You can close it and come back to this link.</small></div></div>
             : <div className="wait bad"><div><b>Something went wrong</b><small>Tap Edit and save again, or contact us.</small></div></div>}
         {o.video_url && <>
@@ -377,7 +383,8 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
         <div className="links">
           {cfg && <button type="button" className="txt" onClick={() => setEditing(true)}>Edit</button>}
           <button type="button" className="txt" onClick={share}>{copied ? "Link copied" : "Share link"}</button>
-          <a className="txt" href={"?k=" + encodeURIComponent(K)}>New order</a>
+          {ready && <a className="txt" href={o.video_url + "?download=shabbos-zmanim.mp4"} download>Download</a>}
+          <a className="txt" href={location.pathname}>New order</a>
         </div>
       </div>
       {!o.video_url && cfg && <div className="card"><h2>Preview</h2><Preview job={o.job} cfg={cfg} focus="week" /></div>}
