@@ -49,8 +49,9 @@ export async function renderOrder({ serveUrl, job, assets, base, out, ffmpeg = "
     args.push("-ss", String(song.start || 0), "-i", songFile);
   }
   const vol = (song?.volume ?? 1).toFixed(3);
-  // music level like the AE comp: -14 dB rising to 0 dB by 1.64 s, then down to -48 dB at the very end
-  const env = `volume='${vol}*if(lt(t,1.64),pow(10,(-14+14*t/1.64)/20),if(lt(t,${(T - 1.8).toFixed(3)}),1,pow(10,(-48*min(1,(t-${(T - 1.8).toFixed(3)})/1.76))/20)))':eval=frame`;
+  // music always fades in from silence (2 s) and fades out to silence at the very end (2.5 s); same as the preview
+  const FI = 2, FO = 2.5;
+  const env = `volume=${vol},afade=t=in:st=0:d=${FI},afade=t=out:st=${(T - FO).toFixed(3)}:d=${FO}`;
   const fc = `[0:v][1:v]overlay=eof_action=pass:format=yuv420,format=yuv420p[v]` + (song ? `;[2:a]atrim=0:${T.toFixed(3)},asetpts=N/SR/TB,${env}[a]` : "");
   args.push("-filter_complex", fc, "-map", "[v]");
   if (song) args.push("-map", "[a]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000");

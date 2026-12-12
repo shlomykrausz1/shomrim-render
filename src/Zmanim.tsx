@@ -58,6 +58,7 @@ const Frame: React.FC<{ dx: number; dy: number; trim: number }> = ({ dx, dy, tri
 );
 
 // Customer logo: background keyed out (AE Extract on luminance) and filled solid white
+export const FADE_IN = 2, FADE_OUT = 2.5; // seconds
 const KeyFilters: React.FC = () => (
   <svg width={0} height={0} style={{ position: "absolute" }}>
     <defs>
@@ -122,8 +123,9 @@ export const Zmanim: React.FC<{ job: Job; assets?: AssetConfig; layers?: Layers 
   const song = job.song && has(job.song.url) ? job.song : null;
   const songVol = (f: number) => {
     const s = f / FPS;
-    const db = s < 1.64 ? -14 + 14 * (s / 1.64) : s < TL.total - 1.8 ? 0 : kf(s, TL.total - 1.8, TL.total - 0.04, 0, -48);
-    return Math.pow(10, db / 20) * (song?.volume ?? 1);
+    // music always fades in from silence and fades out to silence (same numbers as compose.mjs)
+    const g = Math.min(1, s / FADE_IN, Math.max(0, (TL.total - s) / FADE_OUT));
+    return g * (song?.volume ?? 1);
   };
 
   return (
