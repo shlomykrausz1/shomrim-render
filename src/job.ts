@@ -12,6 +12,7 @@ export type NameBlock = {
 export type Job = {
   type?: "shabbos" | "yomtov";
   parsha?: string;
+  parsha_label?: string; // first line above the parsha; default "פרשת" (Shabbos) or nothing (Yom Tov)
   special_shabbos?: string;
   candle_lighting?: string;
   end_time?: string;

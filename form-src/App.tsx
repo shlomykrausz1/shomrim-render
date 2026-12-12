@@ -65,7 +65,7 @@ function toJob(f: F, week: Week, preview = false): Job & { song?: any } {
     ...(parts.includes("simcha") && (simchaText(f) || preview) ? { simcha: { line1: "לרגל שמחת", big_line: simchaText(f) || "…", line2: "למזל טוב" } } : {}),
   } : null;
   return {
-    type: week.type, parsha: week.parsha, special_shabbos: week.special || "", candle_lighting: week.candle, end_time: week.end, end_label: week.endLabel || "",
+    type: week.type, parsha: week.parsha, ...(week.label !== undefined ? { parsha_label: week.label } : {}), special_shabbos: week.special || "", candle_lighting: week.candle, end_time: week.end, end_label: week.endLabel || "",
     sponsor: sp, dedication: null,
     logo: parts.includes("logo") ? f.logo : null,
     ads: parts.includes("ad") && f.ad ? [f.ad] : [],
@@ -75,7 +75,7 @@ function toJob(f: F, week: Week, preview = false): Job & { song?: any } {
 // an existing order back into the form
 function fromJob(j: any): { f: F; week: Week } {
   const known = WEEKS.find((w) => w.parsha === j.parsha && w.candle === j.candle_lighting);
-  const week: Week = known || { id: "order", date: "", type: j.type === "yomtov" ? "yomtov" : "shabbos", parsha: j.parsha || "", en: j.parsha || "", special: j.special_shabbos || "", candle: j.candle_lighting || "", end: j.end_time || "", endLabel: j.end_label || "" };
+  const week: Week = known || { id: "order", date: "", type: j.type === "yomtov" ? "yomtov" : "shabbos", parsha: j.parsha || "", ...(typeof j.parsha_label === "string" ? { label: j.parsha_label } : {}), en: j.parsha || "", special: j.special_shabbos || "", candle: j.candle_lighting || "", end: j.end_time || "", endLabel: j.end_label || "" };
   const f = EMPTY(week.id);
   const s = j.sponsor, sim = s?.simcha?.big_line || "", logo = !!j.logo, ad = !!(j.ads && j.ads.length);
   f.pkg = s ? (sim ? (ad ? "name_simcha_ad" : "name_simcha") : logo ? "name_logo" : ad ? "name_ad" : "name_ad") : logo && ad ? "logo_ad" : "none";
@@ -306,7 +306,7 @@ const OrderForm: React.FC<{ cfg: Cfg; initial: F; extraWeek?: Week; token?: stri
             {weeks.map((w) => (
               <button key={w.id} type="button" role="radio" aria-checked={w.id === week?.id} className={"week" + (w.id === week?.id ? " on" : "")} onClick={() => set({ weekId: w.id })}>
                 <span className="wk-top"><span className="wk-when">{w.id === "order" ? "Your order" : w.id === upcoming(1)[0]?.id ? "Coming up" : ""}</span>{w.type === "yomtov" && <span className="tag">Yom Tov</span>}</span>
-                <span className="wk-he">{w.type === "shabbos" ? "פרשת " : ""}{w.parsha}</span>
+                <span className="wk-he">{w.label ?? (w.type === "shabbos" ? "פרשת" : "")} {w.parsha}</span>
                 <span className="wk-en">{w.en}{w.date ? " · " + niceDate(w.date) : ""}</span>
                 {w.specialEn && <span className="wk-sp">{w.specialEn}</span>}
                 <span className="wk-times"><span><small>Candles</small>{w.candle}</span><span><small>{w.endLabel ? "Motzei Shabbos" : w.type === "yomtov" ? "Yom Tov ends" : "Shabbos ends"}</small>{w.end}</span></span>
@@ -413,7 +413,7 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
     <div className="narrow">
       <div className="step order">
         <span className={"status st-" + o.status}>{working && <span className="spin" />}{st}</span>
-        <h2 className="he big">{j.type === "yomtov" ? "" : "פרשת "}{j.parsha}</h2>
+        <h2 className="he big">{j.parsha_label ?? (j.type === "yomtov" ? "" : "פרשת")} {j.parsha}</h2>
         <p className="hint">{msg}</p>
         {o.video_url && (
           <>

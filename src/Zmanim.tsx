@@ -141,7 +141,7 @@ export const Zmanim: React.FC<{ job: Job; assets?: AssetConfig; layers?: Layers 
             <div style={{ position: "absolute", inset: 0, clipPath: CARD_CLIP }}>
               <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(${nullX}px, 1308px) scale(0.81)` }}>
                 <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(2.677px, ${parshaY}px) scale(1.23457)` }}>
-                  <AeText text="פרשת" style={S.parshaLabel} x={0} y={0} inT={1.56} outT={10.52} anim={WORDS(1.56, 2.48)} opacity={yt ? 0 : 1} />
+                  <AeText text={job.parsha_label ?? (yt ? "" : "פרשת")} style={S.parshaLabel} x={0} y={0} inT={1.56} outT={10.52} anim={WORDS(1.56, 2.48)} />
                   <AeText text={job.parsha || ""} style={S.parshaLabel} x={0} y={80} inT={1.72} outT={10.52} anim={WORDS(1.72, 2.64)} />
                   <AeText text={job.special_shabbos || ""} style={S.special} x={-2.771} y={154} inT={2.4} outT={4.52} anim={LINES(2.4, 3.04)} />
                   <AeText text="זמנים לברוקלין" style={S.brooklyn} x={-2.771} y={164} inT={4.24} outT={10.52} anim={LINES(4.24, 4.88)} />
