@@ -8,7 +8,36 @@ import { Week, WEEKS, niceDate, upcoming } from "./zmanim";
 
 type Song = { name: string; url: string; duration: number };
 type Cfg = { assets: string; fonts: Record<string, string>; songs: Song[] };
-type Order = { token: string; status: string; job: any; version: number; rendered_version: number | null; video_url: string | null; error: string | null; updated_at: string };
+type Order = { token: string; status: string; job: any; version: number; rendered_version: number | null; video_url: string | null; error: string | null; updated_at: string; progress?: number };
+
+// Live render progress. The server reports steps (3, 12, 18 ... 94); between reports the bar keeps
+// creeping forward slowly so it never looks stuck, but never runs more than a little ahead of the truth.
+function RenderBar({ target, queued }: { target: number; queued: boolean }) {
+  const [shown, setShown] = useState(0);
+  const goal = useRef(target); goal.current = target;
+  useEffect(() => {
+    let raf = 0, last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      setShown((v) => {
+        const g = goal.current;
+        if (v < g) return Math.min(g, v + Math.max(0.4, (g - v) * 4 * dt * 2) ); // catch up quickly
+        return Math.min(Math.min(97, g + 7), v + 0.9 * dt); // creep slowly past the last report
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, []);
+  const pct = Math.floor(shown);
+  const stage = queued && target < 3 ? "Getting in line…" : pct < 15 ? "Warming up…" : pct < 90 ? "Drawing your video…" : "Finishing touches…";
+  return (
+    <div className="rbar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Video progress">
+      <div className="rbar-top"><b>{stage}</b><span className="rbar-pct">{pct}<i>%</i></span></div>
+      <div className="rbar-track"><div className="rbar-fill" style={{ width: `${Math.max(2, shown)}%` }}><span className="rbar-glow" /></div></div>
+      <small>Usually ready in under a minute. This page updates by itself.</small>
+    </div>
+  );
+}
 
 const q = new URLSearchParams(location.search);
 const K = q.get("k") || "7ba2929537a6820173"; // the form key (same one that was in the shared link)
@@ -377,7 +406,7 @@ const OrderPage: React.FC<{ cfg: Cfg | null; token: string }> = ({ cfg, token })
     <div className="narrow">
       <div className="card order">
         {ready ? <button type="button" className="btn wa" onClick={waShare} disabled={!fileReady}><svg viewBox="0 0 24 24" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1.9 2 1.2 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z"/></svg>{fileReady ? "Share on WhatsApp" : `Getting the video ready… ${filePct}%`}</button>
-          : working ? <div className="wait"><span className="spin" /><div><b>Making your video…</b><small>Usually ready in under a minute. This page updates by itself.</small></div></div>
+          : working ? <RenderBar target={o.status === "rendering" ? Math.max(3, o.progress || 0) : 0} queued={o.status === "queued"} />
             : <div className="wait bad"><div><b>Something went wrong</b><small>Tap Edit and save again, or contact us.</small></div></div>}
         {o.video_url && <>
           {working && <p className="hint">Below is the previous video; the new one is on its way.</p>}

@@ -109,6 +109,24 @@ input[type=range]{width:100%;height:34px;accent-color:var(--navy)}
 .wait b{display:block}.wait small{color:var(--mut);font-size:13px}
 .spin{width:22px;height:22px;flex:none;border-radius:50%;border:3px solid var(--navy);border-right-color:transparent;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* render progress bar: gradient fill, moving stripes, a light sweep and a glowing tip */
+.rbar{background:linear-gradient(135deg,#0f2a6b,#16378a 60%,#24489e);color:#fff;border-radius:18px;padding:16px 16px 14px;box-shadow:0 10px 30px -12px rgba(15,42,107,.6)}
+.rbar-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.rbar-top b{font-size:15px;font-weight:600;letter-spacing:.01em}
+.rbar-pct{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}.rbar-pct i{font-style:normal;font-size:16px;opacity:.75;margin-left:1px}
+.rbar-track{position:relative;height:14px;border-radius:99px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 3px rgba(0,0,0,.35);overflow:hidden}
+.rbar-fill{position:relative;height:100%;border-radius:99px;overflow:hidden;
+  background:linear-gradient(90deg,#f8b446,#ffd27a 55%,#fff1c9);
+  box-shadow:0 0 14px rgba(248,180,70,.75)}
+.rbar-fill::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.28) 0 8px,transparent 8px 16px);background-size:22.6px 22.6px;animation:rbar-stripes .7s linear infinite}
+.rbar-fill::after{content:"";position:absolute;top:0;bottom:0;width:45%;left:-45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:rbar-sweep 1.6s ease-in-out infinite}
+.rbar-glow{position:absolute;right:0;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 10px 4px rgba(255,236,190,.9);animation:rbar-pulse 1.1s ease-in-out infinite}
+.rbar small{display:block;margin-top:10px;font-size:12.5px;opacity:.75}
+@keyframes rbar-stripes{to{background-position:22.6px 0}}
+@keyframes rbar-sweep{to{left:110%}}
+@keyframes rbar-pulse{50%{transform:scale(.6);opacity:.7}}
+@media (prefers-reduced-motion:reduce){.rbar-fill::before,.rbar-fill::after,.rbar-glow{animation:none}}
+
 .final{width:100%;max-height:70vh;border-radius:14px;background:#000}
 .links{display:flex;justify-content:space-around}
 /* phones: the video stays pinned at the top, the form scrolls underneath */

@@ -31,9 +31,12 @@ for (let n = 0; n < 50 && Date.now() - started < 50 * 60 * 1000; n++) {
   const { id, version, job } = c.order;
   const assets = { base: c.assets, fonts: c.fonts };
   console.log(`order ${id} v${version}`);
+  // tell the order page how far along we are (fire and forget; the page shows it as a bar)
+  let sent = 0; const report = (pct) => { pct = Math.round(pct); if (pct < sent + 4 && pct < 100) return; sent = pct; call({ action: "progress", id, version, pct }).catch(() => {}); };
   try {
     let t = Date.now();
     if (!serveUrl) { serveUrl = await bundle({ entryPoint: path.join(root, "src", "index.ts"), publicDir: path.join(root, "public") }); console.log("  bundled", secs(t)); }
+    report(12);
     // the fixed parts for this length
     const key = baseKey(buildTimeline(job));
     const base = path.join(tmp, `base-${key}.mp4`);
@@ -48,14 +51,15 @@ for (let n = 0; n < 50 && Date.now() - started < 50 * 60 * 1000; n++) {
       }
       console.log(`  base ${key}`, secs(t));
     }
+    report(18);
     t = Date.now();
     const out = path.join(tmp, `${id}-v${version}.mp4`);
     let last = -1;
     await renderOrder({
       serveUrl, job, assets, base, out, ffmpeg: FFMPEG, tmp, concurrency: os.cpus().length, log: console.log,
-      onProgress: ({ progress }) => { const p = Math.floor(progress * 10); if (p !== last) { last = p; console.log(`  ${p * 10}%`); } },
+      onProgress: ({ progress }) => { const p = Math.floor(progress * 10); if (p !== last) { last = p; console.log(`  ${p * 10}%`); } report(18 + progress * 72); },
     });
-    console.log("  rendered", secs(t));
+    console.log("  rendered", secs(t)); report(94);
     const { upload_url, path: vpath } = await call({ action: "video_upload_url", id, version });
     const up = await fetch(upload_url, { method: "PUT", headers: { "content-type": "video/mp4" }, body: fs.readFileSync(out) });
     if (!up.ok) throw new Error("upload " + up.status + " " + (await up.text()));
