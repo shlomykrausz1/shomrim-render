@@ -1,0 +1,7 @@
+node_modules/
+out/
+.remotion/
+*.log
+public/test/
+form-dist/
+.claude/

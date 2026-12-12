@@ -1,0 +1,41 @@
+name: render
+on:
+  repository_dispatch:
+    types: [render]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"   # safety net: picks up anything missed, every 3 hours
+concurrency:
+  group: render
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Anything waiting?
+        id: peek
+        run: |
+          n=$(curl -s -X POST "$SZ_API" -H "content-type: application/json" -H "x-render-key: $SZ_RENDER_KEY" -d '{"action":"pending"}' | jq -r '.pending // 0')
+          echo "pending=$n" >> "$GITHUB_OUTPUT"; echo "pending: $n"
+        env:
+          SZ_API: ${{ vars.SZ_API }}
+          SZ_RENDER_KEY: ${{ secrets.SZ_RENDER_KEY }}
+      - uses: actions/checkout@v4
+        if: steps.peek.outputs.pending != '0'
+      - uses: actions/setup-node@v4
+        if: steps.peek.outputs.pending != '0'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.peek.outputs.pending != '0'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libxkbcommon0 libpango-1.0-0 libcairo2 libasound2t64 >/dev/null
+          npm ci --no-audit --no-fund
+      - name: Render
+        if: steps.peek.outputs.pending != '0'
+        run: node scripts/worker.mjs
+        env:
+          SZ_API: ${{ vars.SZ_API }}
+          SZ_RENDER_KEY: ${{ secrets.SZ_RENDER_KEY }}
