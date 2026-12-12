@@ -52,7 +52,7 @@ for (let n = 0; n < 50 && Date.now() - started < 50 * 60 * 1000; n++) {
     const out = path.join(tmp, `${id}-v${version}.mp4`);
     let last = -1;
     await renderOrder({
-      serveUrl, job, assets, base, out, ffmpeg: FFMPEG, tmp, concurrency: os.cpus().length,
+      serveUrl, job, assets, base, out, ffmpeg: FFMPEG, tmp, concurrency: os.cpus().length, log: console.log,
       onProgress: ({ progress }) => { const p = Math.floor(progress * 10); if (p !== last) { last = p; console.log(`  ${p * 10}%`); } },
     });
     console.log("  rendered", secs(t));
