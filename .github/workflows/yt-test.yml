@@ -8,10 +8,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: denoland/setup-deno@v2
       - run: |
-          T0=$(date +%s)
           curl -sL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o yt && chmod +x yt
-          ./yt --version
-          ./yt -f "bestaudio[ext=m4a]/bestaudio" --no-playlist --print-json -o "a.%(ext)s" "${{ inputs.url }}" > info.json || true
-          ls -la; python3 -c "import json; d=json.load(open('info.json')); print(d.get('title'), d.get('duration'))" || true
-          echo "took $(( $(date +%s) - T0 ))s"
+          for c in default tv android_vr mweb web_safari ios web_embedded; do
+            rm -f a.*
+            if [ "$c" = default ]; then X=""; else X="--extractor-args youtube:player_client=$c"; fi
+            ./yt $X -q --no-warnings -f "bestaudio[ext=m4a]/bestaudio" --no-playlist -o "a.%(ext)s" "${{ inputs.url }}" 2>err.txt
+            echo "RESULT $c: $(ls a.* 2>/dev/null || echo FAIL $(head -c 120 err.txt))"
+          done
