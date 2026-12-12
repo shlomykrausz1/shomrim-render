@@ -14,6 +14,6 @@ jobs:
           for c in default tv android_vr mweb web_safari ios web_embedded; do
             rm -f a.*
             if [ "$c" = default ]; then X=""; else X="--extractor-args youtube:player_client=$c"; fi
-            ./yt $X -q --no-warnings -f "bestaudio[ext=m4a]/bestaudio" --no-playlist -o "a.%(ext)s" "${{ inputs.url }}" 2>err.txt
+            ./yt $X -q --no-warnings -f "bestaudio[ext=m4a]/bestaudio" --no-playlist -o "a.%(ext)s" "${{ inputs.url }}" 2>err.txt || true
             echo "RESULT $c: $(ls a.* 2>/dev/null || echo FAIL $(head -c 120 err.txt))"
           done
