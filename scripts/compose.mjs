@@ -33,7 +33,16 @@ export async function renderOrder({ serveUrl, job, assets, base, out, ffmpeg = "
   const T = TL.total;
   const args = ["-nostdin", "-v", "error", "-y", "-i", base, "-itsoffset", (f0 / 25).toFixed(3), "-i", ov];
   const song = job.song && job.song.url ? job.song : null;
-  if (song) args.push("-ss", String(song.start || 0), "-i", song.url);
+  let songFile = null;
+  if (song) {
+    songFile = song.url;
+    if (/^https?:/.test(song.url)) { // fetch it here: static ffmpeg builds cannot look up web addresses
+      const r = await fetch(song.url); if (!r.ok) throw new Error("song download " + r.status);
+      songFile = path.join(tmp, "song" + (path.extname(new URL(song.url).pathname) || ".mp3"));
+      fs.writeFileSync(songFile, Buffer.from(await r.arrayBuffer()));
+    }
+    args.push("-ss", String(song.start || 0), "-i", songFile);
+  }
   const vol = (song?.volume ?? 1).toFixed(3);
   // music level like the AE comp: -14 dB rising to 0 dB by 1.64 s, then down to -48 dB at the very end
   const env = `volume='${vol}*if(lt(t,1.64),pow(10,(-14+14*t/1.64)/20),if(lt(t,${(T - 1.8).toFixed(3)}),1,pow(10,(-48*min(1,(t-${(T - 1.8).toFixed(3)})/1.76))/20)))':eval=frame`;
@@ -43,4 +52,5 @@ export async function renderOrder({ serveUrl, job, assets, base, out, ffmpeg = "
   args.push("-c:v", "libx264", "-preset", "fast", "-b:v", "5M", "-maxrate", "7M", "-bufsize", "10M", "-r", "25", "-t", T.toFixed(3), "-movflags", "+faststart", out);
   execFileSync(ffmpeg, args, { stdio: ["ignore", "inherit", "inherit"] });
   fs.rmSync(ov, { force: true });
+  if (songFile && songFile !== song.url) fs.rmSync(songFile, { force: true });
 }
